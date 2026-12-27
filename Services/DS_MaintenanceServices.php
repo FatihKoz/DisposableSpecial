@@ -12,11 +12,11 @@ class DS_MaintenanceServices
     public function ResetMaintenanceCounters(DS_Maintenance $maint, $check, Carbon $now)
     {
         $levels = match ($check) {
-            'C Check' => ['a', 'b', 'c'],
-            'B Check' => ['a', 'b'],
-            'A Check' => ['a'],
+            'C Check'    => ['a', 'b', 'c'],
+            'B Check'    => ['a', 'b'],
+            'A Check'    => ['a'],
             'Line Check' => [],
-            default => null,
+            default      => null,
         };
 
         if ($levels === null) {
