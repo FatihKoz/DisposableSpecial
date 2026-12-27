@@ -388,6 +388,10 @@ _Not providing attribution link will result in removal of access and no support 
 
 ## Release / Update Notes
 
+27.DEC.27
+
+* Fixed a bug related to automated maintenance start (counter reset)
+
 20.SEP.26
 
 * Added option for cleaning up old Acars log entries (while keeping rule violations only)
