@@ -75,67 +75,26 @@ class DS_MaintenanceController extends Controller
             return redirect(route('DSpecial.maint_admin'));
         }
 
-        // Record current values as backup
-        $maint->last_state = $maint->curr_state.','.$maint->cycle_a.','.$maint->cycle_b.','.$maint->cycle_c.','.$maint->time_a.','.$maint->time_b.','.$maint->time_c;
-
-        $maint->act_note = null;
-        $maint->act_start = null;
-        $maint->act_end = null;
-        $maint->curr_state = 100;
-
-        if ($request->act_note === 'C Check') {
-            // Reset All
-            $maint->cycle_c = 0;
-            $maint->time_c = 0;
-            $maint->last_c = $now;
-            $maint->rem_cc = $maint->limits->cycle_c - $maint->cycle_c;
-            $maint->rem_tc = $maint->limits->time_c - $maint->time_c;
-            $maint->cycle_b = 0;
-            $maint->time_b = 0;
-            $maint->last_b = $now;
-            $maint->rem_cb = $maint->limits->cycle_b - $maint->cycle_b;
-            $maint->rem_tb = $maint->limits->time_b - $maint->time_b;
-            $maint->cycle_a = 0;
-            $maint->time_a = 0;
-            $maint->last_a = $now;
-            $maint->rem_ca = $maint->limits->cycle_a - $maint->cycle_a;
-            $maint->rem_ta = $maint->limits->time_a - $maint->time_a;
-        } elseif ($request->act_note === 'B Check') {
-            // Reset B and A
-            $maint->cycle_b = 0;
-            $maint->time_b = 0;
-            $maint->last_b = $now;
-            $maint->rem_cb = $maint->limits->cycle_b - $maint->cycle_b;
-            $maint->rem_tb = $maint->limits->time_b - $maint->time_b;
-            $maint->cycle_a = 0;
-            $maint->time_a = 0;
-            $maint->last_a = $now;
-            $maint->rem_ca = $maint->limits->cycle_a - $maint->cycle_a;
-            $maint->rem_ta = $maint->limits->time_a - $maint->time_a;
-        } elseif ($request->act_note === 'A Check') {
-            // Reset A
-            $maint->cycle_a = 0;
-            $maint->time_a = 0;
-            $maint->last_a = $now;
-            $maint->rem_ca = $maint->limits->cycle_a - $maint->cycle_a;
-            $maint->rem_ta = $maint->limits->time_a - $maint->time_a;
-        }
-
-        $aircraft->status = AircraftStatus::ACTIVE;
-
         if ($request->ops === 'manual') {
+            $maint->last_state = $maint->curr_state.','.$maint->cycle_a.','.$maint->cycle_b.','.$maint->cycle_c.','.$maint->time_a.','.$maint->time_b.','.$maint->time_c;
             $maint_expense = app(Expense_Maintenance::class);
-            $maint_expense->MaintenanceChecks($request->act_note, $aircraft, false, DS_Setting('turksim.maint_acstate_control', false));
+            $maint_expense->MaintenanceChecks($request->act_note, $aircraft, false, null, $maint);
             Log::debug('Disposable Maintenance, '.$request->act_note.' performed manually for '.$aircraft->registration);
             flash()->success('Maintenance Started');
         } else {
+            $maint->act_note = null;
+            $maint->act_start = null;
+            $maint->act_end = null;
             $maint->last_note = $request->act_note;
             $maint->last_time = $now;
+            $maint->save();
+
+            if ($aircraft->status === AircraftStatus::MAINTENANCE) {
+                $aircraft->status = AircraftStatus::ACTIVE;
+                $aircraft->save();
+            }
             flash()->success('Maintenance Performed');
         }
-
-        $aircraft->save();
-        $maint->save();
 
         return back();
     }

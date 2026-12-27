@@ -68,6 +68,9 @@ class DS_Maintenance extends Model
     ];
 
     protected $casts = [
+        'last_a'     => 'datetime',
+        'last_b'     => 'datetime',
+        'last_c'     => 'datetime',
         'act_start'  => 'datetime',
         'act_end'    => 'datetime',
         'last_time'  => 'datetime',

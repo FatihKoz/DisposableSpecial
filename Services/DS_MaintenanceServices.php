@@ -9,6 +9,33 @@ use Modules\DisposableSpecial\Models\DS_Maintenance;
 
 class DS_MaintenanceServices
 {
+    public function ResetMaintenanceCounters(DS_Maintenance $maint, $check, Carbon $now)
+    {
+        $levels = match ($check) {
+            'C Check' => ['a', 'b', 'c'],
+            'B Check' => ['a', 'b'],
+            'A Check' => ['a'],
+            'Line Check' => [],
+            default => null,
+        };
+
+        if ($levels === null) {
+            return;
+        }
+
+        $maint->curr_state = 100;
+        if ($levels) {
+            $limits = $maint->limits;
+            foreach ($levels as $level) {
+                $maint->{'cycle_'.$level} = 0;
+                $maint->{'time_'.$level} = 0;
+                $maint->{'last_'.$level} = $now;
+                $maint->{'rem_c'.$level} = $limits->{'cycle_'.$level};
+                $maint->{'rem_t'.$level} = $limits->{'time_'.$level};
+            }
+        }
+    }
+
     // Process Maintenance Records and Release Aircraft Back To Service
     public function ProcessMaintenance()
     {

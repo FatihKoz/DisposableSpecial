@@ -16,6 +16,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use Modules\DisposableBasic\Models\DB_Tech;
 use Modules\DisposableSpecial\Models\DS_Maintenance;
+use Modules\DisposableSpecial\Services\DS_MaintenanceServices;
 
 class Expense_Maintenance
 {
@@ -154,7 +155,7 @@ class Expense_Maintenance
     }
 
     // Main Method to calculate maintenance costs, change aircraft state and charge company
-    public function MaintenanceChecks($check, $aircraft, $flight_only = false, $change_status = null)
+    public function MaintenanceChecks($check, $aircraft, $flight_only = false, $change_status = null, ?DS_Maintenance $ds_maint = null)
     {
         $unit_rate = DS_Setting('turksim.maint_unitrate', 0.3775);
 
@@ -203,11 +204,18 @@ class Expense_Maintenance
 
         $maintenance_cost = round(($unit_rate * $mtow) * $multiplier, 2);
 
-        // Change aircraft status, Write actual maintenance operation details
-        if ($change_status) {
-            $ds_maint = DS_Maintenance::with('aircraft')->where('aircraft_id', $aircraft->id)->first();
+        // Planned checks reset at start, even when grounding is disabled.
+        if ($change_status || !$flight_only) {
+            $ds_maint ??= DS_Maintenance::with('aircraft')->where('aircraft_id', $aircraft->id)->first();
+        }
 
-            if ($ds_maint) {
+        if ($ds_maint) {
+            $now = Carbon::now();
+            if (!$flight_only) {
+                app(DS_MaintenanceServices::class)->ResetMaintenanceCounters($ds_maint, $check, $now);
+            }
+
+            if ($change_status) {
                 // Durations
                 if ($check === 'A Check') {
                     $duration = $ds_maint->limits->duration_a;
@@ -224,12 +232,16 @@ class Expense_Maintenance
                 $ds_maint->aircraft->save();
                 // Write Current Operation
                 $ds_maint->act_note = $check;
-                $ds_maint->act_start = Carbon::now();
-                $ds_maint->act_end = Carbon::now()->addMinutes($duration);
-                $ds_maint->save();
+                $ds_maint->act_start = $now;
+                $ds_maint->act_end = $now->copy()->addMinutes($duration);
 
-                Log::info('Disposable Special | '.$ds_maint->aircraft->registration.' grounded until '.Carbon::now()->addMinutes($duration));
+                Log::info('Disposable Special | '.$ds_maint->aircraft->registration.' grounded until '.$ds_maint->act_end);
+            } elseif (!$flight_only) {
+                // Without grounding there is no scheduled completion to archive the check.
+                $ds_maint->last_note = $check;
+                $ds_maint->last_time = $now;
             }
+            $ds_maint->save();
         }
 
         // Apply HUB Discount
